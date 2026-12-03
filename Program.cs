@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text;
 using AuthenticationAPI.Controllers;
 using AuthenticationAPI.Data;
@@ -36,7 +37,22 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+    {
+        options.AddPolicy("RequireEditorRole", policy =>
+            policy.RequireRole("Editor"));
+
+        options.AddPolicy("RequireReaderOrEditorRole", policy =>
+            policy.RequireRole("Reader", "Editor"));
+
+        options.AddPolicy("CanEditWorkPage", policy =>
+            policy.RequireAssertion(context =>
+            {
+                var userId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                var userRole = context.User.FindFirst(ClaimTypes.Role)?.Value;
+                return !string.IsNullOrEmpty(userId) && userRole == "Editor";
+            }));
+    });
 builder.Services.AddScoped<ITokenService, ITokenService>();
 
 var app = builder.Build();
