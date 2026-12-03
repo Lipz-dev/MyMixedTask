@@ -15,7 +15,6 @@ public static class PageEndpoint
     {
         var group = endpoint.MapGroup("/api/workpages").WithTags("WorkPages");
 
-        //group.MapGet("/", GetAllAsync);
         group.MapGet("/{id:int}", GetByIdAsync);
         group.MapPost("/", CreateAsync);
         group.MapPut("/{id:int}", UpdateAsync);

@@ -1,10 +1,13 @@
+using System.Security.Principal;
 using AuthenticationAPI.Data;
 using AuthenticationAPI.DTOs.Request;
 using AuthenticationAPI.DTOs.Response;
 using AuthenticationAPI.Models;
+using AuthenticationAPI.Services;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 
 
 namespace AuthenticationAPI.Controllers;
@@ -18,6 +21,7 @@ public static class UserEndpoint
         group.MapGet("/", GetAllAsync);
         group.MapGet("/{id:int}", GetByidAsync);
         group.MapPost("/", CreateAsync);
+        group.MapPost("/login", LoginAsync);
         group.MapPut("/{id:int}", UpdateAsync);
         group.MapDelete("/{id:int}", DeleteAsync);
 
@@ -76,7 +80,7 @@ public static class UserEndpoint
         {
             Name = input.Name,
             Email = input.Email,
-            Password = input.Password,
+            Password = BCrypt.Net.BCrypt.HashPassword(input.Password),
             ReleaseDate = DateTime.UtcNow
         };
 
@@ -90,6 +94,27 @@ public static class UserEndpoint
         await db.SaveChangesAsync(cancellationToken);
 
         return TypedResults.Created($"/api/users/{user.Id:int}", response);
+    }
+
+    [HttpPost("login")]
+    private static async Task<Results<Ok<TokenResponse>, UnauthorizedHttpResult>>
+    LoginAsync(
+        UserLoginRequest input,
+        [FromServices] AuthContext db,
+        [FromServices] IConfiguration config,
+        CancellationToken cancellationToken
+    )
+    {
+        var user = await db.Users.FirstOrDefaultAsync(
+            u => u.Email == input.Email,
+            cancellationToken);
+
+        if (user is null || !BCrypt.Net.BCrypt.Verify(input.Password, user.Password))
+            return TypedResults.Unauthorized();
+
+        var token = ITokenService.GerarToken(user, config);
+
+        return TypedResults.Ok(new TokenResponse(token));
     }
 
     [HttpPut]
@@ -131,12 +156,10 @@ public static class UserEndpoint
         }
 
         var workPage = user.WorkPage;
-        if (workPage is null)
+        if (workPage is not null)
         {
-            return TypedResults.BadRequest("User not include Work Page");
+            workPage.Users.Remove(user);
         }
-
-        workPage.Users.Remove(user);
 
         db.Users.Remove(user);
         await db.SaveChangesAsync(cancellationToken);

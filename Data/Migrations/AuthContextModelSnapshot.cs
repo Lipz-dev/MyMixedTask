@@ -40,6 +40,9 @@ namespace AuthenticationAPI.Data.Migrations
                     b.Property<DateTime>("ReleaseDate")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("Roles")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("WorkPageId")
                         .HasColumnType("INTEGER");
 
