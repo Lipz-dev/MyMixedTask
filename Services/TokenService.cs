@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using AuthenticationAPI.Models;
 using Microsoft.IdentityModel.Tokens;
@@ -7,10 +8,10 @@ using Microsoft.IdentityModel.Tokens;
 namespace AuthenticationAPI.Services;
 
 
-public class ITokenService
+public class TokenService
 {
 
-    public static string GerarToken(User user, IConfiguration config)
+    public static string GenerateAccessToken(User user, IConfiguration config)
     {
         var jwtSettings = config.GetSection("JwtSettings").Get<JwtSettings>();
 
@@ -39,6 +40,21 @@ public class ITokenService
         );
 
         return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+
+    public static string GenerateRefreshToken()
+    {
+        var randomNumber = new byte[32];
+        using var rng = RandomNumberGenerator.Create();
+        rng.GetBytes(randomNumber);
+        return Convert.ToBase64String(randomNumber);
+    }
+
+    public static string HashRefreshToken(string refreshToken)
+    {
+        var bytes = Encoding.UTF8.GetBytes(refreshToken);
+        var hash = SHA256.HashData(bytes);
+        return Convert.ToBase64String(hash);
     }
 }
 

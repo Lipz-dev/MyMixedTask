@@ -135,8 +135,8 @@ public static class PageEndpoint
             return TypedResults.Forbid();
         }
 
-        workPage.Title = input.Title;
-        workPage.Content = input.Content;
+        workPage.Title = input.Title ?? workPage.Title;
+        workPage.Content = input.Content ?? workPage.Content;
 
         await db.SaveChangesAsync(cancellationToken);
 

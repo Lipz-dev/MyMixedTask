@@ -17,12 +17,15 @@ public class User
 
     public Roles Roles { get; set; }
 
-    public DateTime ReleaseDate { get; set; }
+    public int? RefreshTokenId { get; set; }
+
+    public RefreshToken? RefreshToken { get; set; }
+
+    public DateTime CreateAt { get; set; } = DateTime.UtcNow;
 
     public WorkPage? WorkPage { get; set; }
 
     public int? WorkPageId { get; set; }
-
 }
 
 public enum Roles

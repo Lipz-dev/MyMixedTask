@@ -1,3 +1,11 @@
+/// <summary>
+/// !falta verificação
+/// 
+/// </summary>
+
+
+
+
 using System.Security.Claims;
 using System.Text;
 using AuthenticationAPI.Controllers;
@@ -53,7 +61,8 @@ builder.Services.AddAuthorization(options =>
                 return !string.IsNullOrEmpty(userId) && userRole == "Editor";
             }));
     });
-builder.Services.AddScoped<ITokenService, ITokenService>();
+builder.Services.AddScoped<VerifyRequest, VerifyRequest>();
+builder.Services.AddScoped<TokenService, TokenService>();
 
 var app = builder.Build();
 
@@ -68,6 +77,7 @@ if (app.Environment.IsDevelopment())
 
 app.MapWorkPageEndpoints();
 app.MapUserEndpoints();
+app.MapAuthEndpoints();
 
 app.MigrationDb();
 

@@ -9,9 +9,17 @@ public class AuthContext(DbContextOptions<AuthContext> options)
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<WorkPage> WorkPages => Set<WorkPage>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+
+        modelBuilder.Entity<RefreshToken>()
+            .HasOne(rt => rt.User)
+            .WithOne(u => u.RefreshToken)
+            .HasForeignKey<RefreshToken>(rt => rt.UserId)
+            .IsRequired();
+
         modelBuilder.Entity<WorkPage>()
             .HasMany(m => m.Users)
             .WithOne(a => a.WorkPage)

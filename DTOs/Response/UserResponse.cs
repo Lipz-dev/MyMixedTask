@@ -4,5 +4,6 @@ public record UserResponse(
     int Id,
     string Name,
     string Email,
-    DateTime ReleaseDate
+    DateTime ReleaseDate,
+    string RefreshToken
 );

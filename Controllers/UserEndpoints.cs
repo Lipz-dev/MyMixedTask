@@ -1,4 +1,3 @@
-using System.Security.Principal;
 using AuthenticationAPI.Data;
 using AuthenticationAPI.DTOs.Request;
 using AuthenticationAPI.DTOs.Response;
@@ -20,10 +19,12 @@ public static class UserEndpoint
 
         group.MapGet("/", GetAllAsync);
         group.MapGet("/{id:int}", GetByidAsync);
+        group.MapGet("/forgot-password/{email:string}", ForgotPasswordAsync);
         group.MapPost("/", CreateAsync);
         group.MapPost("/login", LoginAsync);
         group.MapPut("/{id:int}", UpdateAsync);
         group.MapDelete("/{id:int}", DeleteAsync);
+
 
         return endpoint;
     }
@@ -68,20 +69,60 @@ public static class UserEndpoint
         return TypedResults.Ok(response);
     }
 
-    [HttpPost]
-    private static async Task<Results<Created<UserResponse>, BadRequest<string>>>
-    CreateAsync(
-        UserCreate input,
+    [HttpGet("ForgotPassword/{email}")]
+    private static async Task<Results<Ok<string>, NotFound<string>>>
+    ForgotPasswordAsync(
+        string email,
         [FromServices] AuthContext db,
         CancellationToken cancellationToken
     )
     {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
+
+        if (user is null)
+        {
+            return TypedResults.NotFound($"User with email {email} not found!");
+        }
+
+        // Implement your password recovery logic here (e.g., send an email with a reset link)
+
+        return TypedResults.Ok($"Password recovery instructions sent to {email}");
+    }
+
+    [HttpPost("CreateUser")]
+    private static async Task<Results<Created<UserResponse>, BadRequest<string>>>
+    CreateAsync(
+        UserCreate input,
+        [FromServices] VerifyRequest verifyRequest,
+        [FromServices] AuthContext db,
+        CancellationToken cancellationToken
+    )
+    {
+        var alreadyExists = await verifyRequest.AlreadyExistsByIdAsync(input.Email, cancellationToken);
+
+        if (!alreadyExists)
+        {
+            return TypedResults.BadRequest("Email already exists, try again");
+        }
+
+        var alreadyExistsName = await verifyRequest.AlreadyExistsByIdAsync(input.Name, cancellationToken);
+
+        if (!alreadyExistsName)
+        {
+            return TypedResults.BadRequest("Name already exists, try again");
+        }
+
         var user = new User
         {
             Name = input.Name,
             Email = input.Email,
             Password = BCrypt.Net.BCrypt.HashPassword(input.Password),
-            ReleaseDate = DateTime.UtcNow
+            CreateAt = DateTime.UtcNow,
+            RefreshToken = new RefreshToken
+            {
+                TokenHash = TokenService.HashRefreshToken(TokenService.GenerateRefreshToken()),
+                ExpiresAt = DateTime.UtcNow.AddHours(12)
+            }
         };
 
         if (user is null)
@@ -100,6 +141,7 @@ public static class UserEndpoint
     private static async Task<Results<Ok<TokenResponse>, UnauthorizedHttpResult>>
     LoginAsync(
         UserLoginRequest input,
+        [FromServices] VerifyRequest verifyRequest,
         [FromServices] AuthContext db,
         [FromServices] IConfiguration config,
         CancellationToken cancellationToken
@@ -109,10 +151,28 @@ public static class UserEndpoint
             u => u.Email == input.Email,
             cancellationToken);
 
+        var userExists = await verifyRequest.UserExistsAsync(input.Email, input.Password, cancellationToken);
+
+        if (!userExists)
+        {
+            return TypedResults.Unauthorized();
+        }
+
         if (user is null || !BCrypt.Net.BCrypt.Verify(input.Password, user.Password))
             return TypedResults.Unauthorized();
 
-        var token = ITokenService.GerarToken(user, config);
+        var token = TokenService.GenerateAccessToken(user, config);
+
+        var refreshToken = TokenService.GenerateRefreshToken();
+
+        await db.RefreshTokens.AddAsync(new RefreshToken
+        {
+            TokenHash = TokenService.HashRefreshToken(refreshToken),
+            UserId = user.Id,
+            ExpiresAt = DateTime.UtcNow.AddHours(12)
+        }, cancellationToken);
+
+        await db.SaveChangesAsync(cancellationToken);
 
         return TypedResults.Ok(new TokenResponse(token));
     }
@@ -156,6 +216,7 @@ public static class UserEndpoint
         }
 
         var workPage = user.WorkPage;
+
         if (workPage is not null)
         {
             workPage.Users.Remove(user);
@@ -167,15 +228,14 @@ public static class UserEndpoint
         return TypedResults.NoContent();
     }
 
-
-
     private static UserResponse Response(User user)
     {
         return new UserResponse(
             user.Id,
             user.Name,
             user.Email,
-            user.ReleaseDate
+            user.CreateAt,
+            user.RefreshToken?.TokenHash ?? string.Empty
         );
     }
 }

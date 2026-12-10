@@ -17,11 +17,41 @@ namespace AuthenticationAPI.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.3");
 
+            modelBuilder.Entity("AuthenticationAPI.Models.RefreshToken", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("RefreshTokens");
+                });
+
             modelBuilder.Entity("AuthenticationAPI.Models.User", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreateAt")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Email")
                         .IsRequired()
@@ -37,8 +67,8 @@ namespace AuthenticationAPI.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<DateTime>("ReleaseDate")
-                        .HasColumnType("TEXT");
+                    b.Property<int?>("RefreshTokenId")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int>("Roles")
                         .HasColumnType("INTEGER");
@@ -76,6 +106,17 @@ namespace AuthenticationAPI.Data.Migrations
                     b.ToTable("WorkPages");
                 });
 
+            modelBuilder.Entity("AuthenticationAPI.Models.RefreshToken", b =>
+                {
+                    b.HasOne("AuthenticationAPI.Models.User", "User")
+                        .WithOne("RefreshToken")
+                        .HasForeignKey("AuthenticationAPI.Models.RefreshToken", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("AuthenticationAPI.Models.User", b =>
                 {
                     b.HasOne("AuthenticationAPI.Models.WorkPage", "WorkPage")
@@ -83,6 +124,11 @@ namespace AuthenticationAPI.Data.Migrations
                         .HasForeignKey("WorkPageId");
 
                     b.Navigation("WorkPage");
+                });
+
+            modelBuilder.Entity("AuthenticationAPI.Models.User", b =>
+                {
+                    b.Navigation("RefreshToken");
                 });
 
             modelBuilder.Entity("AuthenticationAPI.Models.WorkPage", b =>
